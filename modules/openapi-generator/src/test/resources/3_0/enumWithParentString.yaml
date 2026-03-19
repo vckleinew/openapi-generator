@@ -24,6 +24,8 @@ components:
       properties:
         kind:
           type: string
+        variant:
+          type: string
       discriminator:
         propertyName: 'kind'
         mapping:
@@ -35,7 +37,7 @@ components:
         - "#/components/schemas/Animal"
         - type: object
           properties:
-            kind:
+            variant:
               type: string
               enum:
                 - Earth

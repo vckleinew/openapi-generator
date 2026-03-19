@@ -2030,7 +2030,7 @@ public class SpringCodegenTest {
 
         assertThat(cm.getVars()).singleElement().satisfies(property -> {
             CodegenProperty codegenProperty = (CodegenProperty) property;
-            assertThat(codegenProperty.name).isEqualTo("kind");
+            assertThat(codegenProperty.name).isEqualTo("variant");
             assertThat(codegenProperty.dataType).isEqualTo("String");
             assertThat(codegenProperty.datatypeWithEnum).isEqualTo("String");
             assertThat(codegenProperty.isEnum).isFalse();
