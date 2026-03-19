@@ -17,6 +17,8 @@
 
 package org.openapitools.codegen.java;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.*;
@@ -193,5 +195,23 @@ public class JavaModelEnumTest {
         Assert.assertEquals(cp6.dataType, "OuterEnumDefaultValue");
         CodegenProperty cp7 = cm.getVars().get(7);
         Assert.assertEquals(cp7.dataType, "OuterEnumIntegerDefaultValue");
+    }
+
+    @Test(description = "keep parent string type when child narrows it to an enum")
+    public void javaInheritanceKeepTypeOnChild() {
+        final OpenAPI openAPI = TestUtils.parseFlattenSpec("src/test/resources/3_0/enumWithParentString.yaml");
+        final JavaClientCodegen codegen = new JavaClientCodegen();
+        codegen.setOpenAPI(openAPI);
+
+        final Schema ponySchema = openAPI.getComponents().getSchemas().get("Pony");
+        final CodegenModel pony = codegen.fromModel("Pony", ponySchema);
+
+        assertThat(pony.getVars()).singleElement().satisfies(property -> {
+            CodegenProperty codegenProperty = (CodegenProperty) property;
+            assertThat(codegenProperty.name).isEqualTo("kind");
+            assertThat(codegenProperty.dataType).isEqualTo("String");
+            assertThat(codegenProperty.datatypeWithEnum).isEqualTo("String");
+            assertThat(codegenProperty.isEnum).isFalse();
+        });
     }
 }

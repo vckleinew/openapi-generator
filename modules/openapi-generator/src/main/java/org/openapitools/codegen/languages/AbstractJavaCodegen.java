@@ -1858,10 +1858,42 @@ public abstract class AbstractJavaCodegen extends DefaultCodegen implements Code
         if (codegenModel.getIsClassnameSanitized() && jackson && !codegenModel.isEnum) {
             codegenModel.imports.add("JsonTypeName");
         }
-        if (allDefinitions != null && codegenModel.parentSchema != null && codegenModel.hasEnums) {
-            final Schema parentModel = allDefinitions.get(codegenModel.parentSchema);
-            final CodegenModel parentCodegenModel = super.fromModel(codegenModel.parent, parentModel);
-            codegenModel = AbstractJavaCodegen.reconcileInlineEnums(codegenModel, parentCodegenModel);
+        if (allDefinitions != null && codegenModel.hasEnums) {
+            final Set<String> parentSchemaNames = new LinkedHashSet<>();
+            if (codegenModel.parentSchema != null) {
+                parentSchemaNames.add(codegenModel.parentSchema);
+            }
+            if (model.getAllOf() != null) {
+                for (Object allOfSchemaObject : model.getAllOf()) {
+                    final Schema allOfSchema = (Schema) allOfSchemaObject;
+                    if (StringUtils.isNotBlank(allOfSchema.get$ref())) {
+                        parentSchemaNames.add(ModelUtils.getSimpleRef(allOfSchema.get$ref()));
+                    }
+                }
+            }
+            if (parentSchemaNames.isEmpty()) {
+                final String currentSchemaRef = "#/components/schemas/" + name;
+                for (Map.Entry<String, Schema> definitionEntry : allDefinitions.entrySet()) {
+                    final Schema definitionSchema = definitionEntry.getValue();
+                    if (definitionSchema.getDiscriminator() == null || definitionSchema.getDiscriminator().getMapping() == null) {
+                        continue;
+                    }
+
+                    final String mappedRef = definitionSchema.getDiscriminator().getMapping().get(name);
+                    if (currentSchemaRef.equals(mappedRef)) {
+                        parentSchemaNames.add(definitionEntry.getKey());
+                    }
+                }
+            }
+            for (String parentSchemaName : parentSchemaNames) {
+                final Schema parentModel = allDefinitions.get(parentSchemaName);
+                if (parentModel == null) {
+                    continue;
+                }
+
+                final CodegenModel parentCodegenModel = super.fromModel(parentSchemaName, parentModel);
+                codegenModel = AbstractJavaCodegen.reconcileInlineEnums(codegenModel, parentCodegenModel);
+            }
         }
         if ("BigDecimal".equals(codegenModel.dataType)) {
             codegenModel.imports.add("BigDecimal");
@@ -2320,11 +2352,6 @@ public abstract class AbstractJavaCodegen extends DefaultCodegen implements Code
         // them from the child models and leave them in the parent.
         // Because the child models extend the parents, the enums will be available via the parent.
 
-        // Only bother with reconciliation if the parent model has enums.
-        if (!parentCodegenModel.hasEnums) {
-            return codegenModel;
-        }
-
         // Get the properties for the parent and child models
         final List<CodegenProperty> parentModelCodegenProperties = parentCodegenModel.vars;
         List<CodegenProperty> codegenProperties = codegenModel.vars;
@@ -2344,6 +2371,21 @@ public abstract class AbstractJavaCodegen extends DefaultCodegen implements Code
                         // a duplicate of the one in the parent, so remove it.
                         iterator.remove();
                         removedChildEnum = true;
+                    }
+                }
+            } else {
+                for (CodegenProperty codegenProperty : codegenProperties) {
+                    if (codegenProperty.isEnum && codegenProperty.baseName.equals(parentModelCodegenProperty.baseName)) {
+                        // The child narrows a parent property to an inline enum, but Java inheritance
+                        // still requires the child accessor type to stay compatible with the parent.
+                        codegenProperty.isEnum = false;
+                        codegenProperty.isInnerEnum = false;
+                        codegenProperty.datatypeWithEnum = parentModelCodegenProperty.datatypeWithEnum;
+                        codegenProperty.dataType = parentModelCodegenProperty.dataType;
+                        codegenProperty.baseType = parentModelCodegenProperty.baseType;
+                        codegenProperty.enumName = null;
+                        codegenProperty.allowableValues = null;
+                        codegenProperty.items = null;
                     }
                 }
             }

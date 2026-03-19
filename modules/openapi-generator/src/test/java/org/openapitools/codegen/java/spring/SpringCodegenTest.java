@@ -2017,6 +2017,26 @@ public class SpringCodegenTest {
         assertFileContains(Paths.get(outputPath + "/src/main/java/org/openapitools/model/PizzaSpeziale.java"), "import java.math.BigDecimal");
     }
 
+    @Test(description = "don't switch string to enum on child")
+    public void javaInheritanceKeepTypeOnChild() {
+        final OpenAPI openAPI = TestUtils.parseFlattenSpec("src/test/resources/3_0/enumWithParentString.yaml");
+        SpringCodegen codegen = new SpringCodegen();
+        codegen.setOpenAPI(openAPI);
+
+        Schema enumTest = openAPI.getComponents().getSchemas().get("Pony");
+        assertThat(enumTest).isNotNull();
+
+        CodegenModel cm = codegen.fromModel("Pony", enumTest);
+
+        assertThat(cm.getVars()).singleElement().satisfies(property -> {
+            CodegenProperty codegenProperty = (CodegenProperty) property;
+            assertThat(codegenProperty.name).isEqualTo("kind");
+            assertThat(codegenProperty.dataType).isEqualTo("String");
+            assertThat(codegenProperty.datatypeWithEnum).isEqualTo("String");
+            assertThat(codegenProperty.isEnum).isFalse();
+        });
+    }
+
     @Test
     public void testDiscriminatorWithMappingIssue14731() throws IOException {
         File output = Files.createTempDirectory("test").toFile().getCanonicalFile();
